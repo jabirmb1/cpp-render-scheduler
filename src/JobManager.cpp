@@ -5,17 +5,27 @@
 #include <iostream>
 #include <stdexcept>
 
+namespace {
+JobView makeJobView(const RenderJob& job) {
+    return {job.jobId, job.frameNumber, job.sequenceId,
+            job.estimatedDurationMs, job.status, job.submittedAt};
+}
+}
+
 std::size_t JobManager::submitJob(int frameNumber, int sequenceId,
                                   double estimatedDurationMs, double actualDurationMs) {
     if (!std::isfinite(estimatedDurationMs) || estimatedDurationMs <= 0 ||
         !std::isfinite(actualDurationMs) || actualDurationMs <= 0) {
         throw std::invalid_argument("Job durations must be finite and positive");
     }
+    if (actualDurationMs > RenderJob::maxActualDurationMs) {
+        throw std::invalid_argument("Actual synthetic duration must not exceed one hour");
+    }
 
     const auto jobId = jobs.size() + 1;
     jobs.push_back({jobId, frameNumber, sequenceId, estimatedDurationMs, actualDurationMs,
                     JobStatus::Pending, std::nullopt, std::chrono::steady_clock::now(),
-                    std::nullopt, std::nullopt});
+                    std::nullopt, std::nullopt, std::nullopt});
     return jobId;
 }
 
@@ -31,12 +41,20 @@ std::optional<RenderJob> JobManager::getJob(std::size_t jobId) const {
 }
 
 std::optional<JobView> JobManager::getJobView(std::size_t jobId) const {
-    const auto job = getJob(jobId);
-    if (!job) {
+    if (jobId == 0 || jobId > jobs.size()) {
         return std::nullopt;
     }
-    return JobView{job->jobId, job->frameNumber, job->sequenceId,
-                   job->estimatedDurationMs, job->status, job->submittedAt};
+    return makeJobView(jobs[jobId - 1]);
+}
+
+std::vector<JobView> JobManager::getPendingJobViews() const {
+    std::vector<JobView> pendingJobs;
+    for (const auto& job : jobs) {
+        if (job.status == JobStatus::Pending) {
+            pendingJobs.push_back(makeJobView(job));
+        }
+    }
+    return pendingJobs;
 }
 
 void JobManager::printAllJobs() const {
@@ -71,5 +89,20 @@ bool JobManager::updateStatus(std::size_t jobId, JobStatus newStatus,
     }
 
     job.status = newStatus;
+    return true;
+}
+
+bool JobManager::completeJob(std::size_t jobId, ExecutionTiming execution) {
+    if (jobId == 0 || jobId > jobs.size()) {
+        return false;
+    }
+    auto& job = jobs[jobId - 1];
+    if (job.status != JobStatus::Running || !job.startedAt ||
+        execution.startedAt < *job.startedAt || execution.endedAt < execution.startedAt ||
+        execution.endedAt > std::chrono::steady_clock::now()) {
+        return false;
+    }
+    updateStatus(jobId, JobStatus::Completed);
+    job.execution = execution;
     return true;
 }

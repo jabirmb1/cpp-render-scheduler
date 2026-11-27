@@ -5,8 +5,17 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(render_jobs STATIC src/JobManager.cpp src/SchedulingPolicies.cpp)
+find_package(Threads REQUIRED)
+
+add_library(render_jobs STATIC
+    src/JobManager.cpp
+    src/SchedulingPolicies.cpp
+    src/Scheduler.cpp
+    src/WorkerPool.cpp
+    src/JobExecutor.cpp
+)
 target_include_directories(render_jobs PUBLIC include)
+target_link_libraries(render_jobs PRIVATE Threads::Threads)
 
 add_executable(SchedulerCpp src/main.cpp)
 target_link_libraries(SchedulerCpp PRIVATE render_jobs)
@@ -20,4 +29,9 @@ if(BUILD_TESTING)
     add_executable(SchedulingPolicyTests test/SchedulingPolicyTests.cpp)
     target_link_libraries(SchedulingPolicyTests PRIVATE render_jobs)
     add_test(NAME SchedulingPolicyTests COMMAND SchedulingPolicyTests)
+
+    add_executable(SchedulerTests test/SchedulerTests.cpp)
+    target_link_libraries(SchedulerTests PRIVATE render_jobs)
+    add_test(NAME SchedulerTests COMMAND SchedulerTests)
+    set_tests_properties(SchedulerTests PROPERTIES TIMEOUT 30)
 endif()

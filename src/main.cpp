@@ -1,49 +1,31 @@
 #include "FIFOPolicy.h"
-#include "JobManager.h"
 #include "LPTPolicy.h"
+#include "Scheduler.h"
 
+#include <algorithm>
 #include <iostream>
-#include <vector>
+#include <memory>
+#include <utility>
 
-void printSelectionOrder(const char* name, const SchedulingPolicy& policy,
-                         std::vector<JobView> remainingJobs) {
-    std::cout << name << " selection order:";
-    while (const auto nextId = policy.selectNextJob(remainingJobs)) {
-        std::cout << ' ' << *nextId;
-        std::erase_if(remainingJobs, [nextId](const JobView& job) {
-            return job.jobId == *nextId;
-        });
+void demonstrate(const char* name, std::unique_ptr<SchedulingPolicy> policy) {
+    Scheduler scheduler(std::move(policy));
+    scheduler.submitJob(1, 10, 20, 25);
+    scheduler.submitJob(2, 10, 60, 50);
+    scheduler.submitJob(1, 20, 40, 35);
+
+    auto jobs = scheduler.run(2);
+    std::stable_sort(jobs.begin(), jobs.end(), [](const RenderJob& left, const RenderJob& right) {
+        return left.startedAt < right.startedAt;
+    });
+    std::cout << name << " with two workers\n";
+    for (const auto& job : jobs) {
+        std::cout << "  Job " << job.jobId << " | sequence " << job.sequenceId
+                  << " | frame " << job.frameNumber << " | worker " << job.workerId.value()
+                  << " | " << statusToString(job.status) << '\n';
     }
-    std::cout << '\n';
 }
 
 int main() {
-    JobManager manager;
-
-    const auto firstId = manager.submitJob(1, 10, 150, 165);
-    const auto secondId = manager.submitJob(2, 10, 600, 580);
-    const auto thirdId = manager.submitJob(1, 20, 300, 320);
-
-    const std::vector pendingJobs{manager.getJobView(firstId).value(),
-                                  manager.getJobView(secondId).value(),
-                                  manager.getJobView(thirdId).value()};
-    printSelectionOrder("FIFO", FIFOPolicy{}, pendingJobs);
-    printSelectionOrder("LPT", LPTPolicy{}, pendingJobs);
-    std::cout << '\n';
-
-    manager.printAllJobs();
-
-    manager.updateStatus(firstId, JobStatus::Running, 1);
-    std::cout << "\nAfter starting:\n";
-    manager.printAllJobs();
-
-    manager.updateStatus(firstId, JobStatus::Completed);
-
-    std::cout << "\nAfter completing:\n";
-    manager.printAllJobs();
-
-    std::cout << "\nTotal jobs: "
-              << manager.getJobCount() << "\n";
-
-    return 0;
+    demonstrate("FIFO", std::make_unique<FIFOPolicy>());
+    demonstrate("LPT", std::make_unique<LPTPolicy>());
 }

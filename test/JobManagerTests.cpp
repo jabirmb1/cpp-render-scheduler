@@ -65,6 +65,40 @@ void testDurationValidation() {
     }
     check(manager.getJobCount() == 0, "Invalid submissions must leave storage unchanged");
     check(manager.submitJob(1, 1, 1, 1) == 1, "Invalid submissions must not consume IDs");
+    const double maxDuration = RenderJob::maxActualDurationMs;
+    expectInvalidDuration(manager, 1, maxDuration + 1);
+    check(manager.submitJob(1, 1, maxDuration + 1, maxDuration) == 2,
+          "The actual limit is inclusive and does not cap estimates");
+}
+
+void testIndexedViewsAndExecutionTiming() {
+    JobManager manager;
+    const auto first = manager.submitJob(1, 1, 1, 1);
+    const auto second = manager.submitJob(2, 1, 2, 2);
+    const auto third = manager.submitJob(3, 1, 3, 3);
+    const auto invalid = std::numeric_limits<std::size_t>::max();
+    check(!manager.getJob(invalid) && !manager.getJobView(invalid) &&
+          !manager.updateStatus(invalid, JobStatus::Running), "Out-of-range IDs must be rejected");
+    check(manager.updateStatus(second, JobStatus::Running), "Expected the middle job to start");
+    const auto pending = manager.getPendingJobViews();
+    check(pending.size() == 2 && pending[0].jobId == first && pending[1].jobId == third,
+          "Pending views must omit non-pending jobs and preserve submission order");
+
+    const auto now = std::chrono::steady_clock::now();
+    const ExecutionTiming execution{now, now};
+    check(!manager.completeJob(0, execution) && !manager.completeJob(invalid, execution) &&
+          !manager.completeJob(first, execution), "Timed completion must target a running job");
+    check(!manager.completeJob(second, {now, now - std::chrono::seconds(1)}),
+          "Reversed execution timestamps must be rejected");
+    const auto running = manager.getJob(second).value();
+    check(running.status == JobStatus::Running && !running.execution && !running.completedAt,
+          "Rejected timing must leave the job unchanged");
+    check(manager.completeJob(second, execution), "Valid execution timing must complete the job");
+    const auto completed = manager.getJob(second).value();
+    check(completed.status == JobStatus::Completed && completed.execution &&
+          completed.execution->startedAt == now && completed.execution->endedAt == now &&
+          completed.completedAt && *completed.completedAt >= now,
+          "Execution timestamps must be preserved separately from lifecycle completion");
 }
 
 void testStateTransitions() {
@@ -104,5 +138,6 @@ void testStateTransitions() {
 int main() {
     testSubmission();
     testDurationValidation();
+    testIndexedViewsAndExecutionTiming();
     testStateTransitions();
 }
