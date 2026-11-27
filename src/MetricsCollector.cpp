@@ -1,4 +1,5 @@
 #include "MetricsCollector.h"
+#include "Timing.h"
 
 #include <algorithm>
 #include <cmath>
@@ -6,20 +7,8 @@
 #include <tuple>
 #include <unordered_set>
 
-namespace {
-using TimePoint = std::chrono::steady_clock::time_point;
-
-long double millisecondsBetween(TimePoint start, TimePoint end) {
-    using Milliseconds = std::chrono::duration<long double, std::milli>;
-    // Subtract in floating point if the interval spans the clock epoch.
-    if (start < TimePoint{} && end >= TimePoint{}) {
-        return (Milliseconds(end.time_since_epoch()) - Milliseconds(start.time_since_epoch())).count();
-    }
-    return Milliseconds(end - start).count();
-}
-}
-
-BatchMetrics collectBatchMetrics(std::span<const RenderJob> jobs, TimePoint batchStartedAt,
+BatchMetrics collectBatchMetrics(std::span<const RenderJob> jobs,
+                                std::chrono::steady_clock::time_point batchStartedAt,
                                 int workerCount) {
     if (workerCount <= 0) {
         throw std::invalid_argument("Worker count must be positive");
@@ -79,8 +68,8 @@ BatchMetrics collectBatchMetrics(std::span<const RenderJob> jobs, TimePoint batc
             *previous->completedAt > *job->startedAt) {
             throw std::invalid_argument("Jobs assigned to the same worker have overlapping lifecycles");
         }
-        busyMs[*job->workerId - 1] += millisecondsBetween(job->execution->startedAt,
-                                                         job->execution->endedAt);
+        const auto workerIndex = static_cast<std::size_t>(*job->workerId - 1);
+        busyMs[workerIndex] += millisecondsBetween(job->execution->startedAt, job->execution->endedAt);
         previous = job;
     }
 

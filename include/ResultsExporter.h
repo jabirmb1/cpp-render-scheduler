@@ -13,6 +13,7 @@ public:
     // The output directory must be new. Its parent directories are created if necessary.
     explicit ResultsExporter(const std::filesystem::path& outputDirectory);
 
+    // Pass the same completed snapshots and batch start validated by collectBatchMetrics.
     void writeRun(const ExperimentRun& run, std::size_t runOrder, const WorkloadConfig& config,
                   std::span<const RenderJob> jobs, std::chrono::steady_clock::time_point batchStart,
                   const BatchMetrics& metrics);

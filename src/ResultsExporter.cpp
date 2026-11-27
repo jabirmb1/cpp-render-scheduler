@@ -1,4 +1,5 @@
 #include "ResultsExporter.h"
+#include "Timing.h"
 
 #include <iomanip>
 #include <limits>
@@ -21,9 +22,6 @@ void openCsv(std::ofstream& file, const std::filesystem::path& path, const char*
     checkFile(file, path);
 }
 
-double milliseconds(std::chrono::steady_clock::duration elapsed) {
-    return std::chrono::duration<double, std::milli>(elapsed).count();
-}
 }
 
 ResultsExporter::ResultsExporter(const std::filesystem::path& outputDirectory)
@@ -70,13 +68,15 @@ void ResultsExporter::writeRun(const ExperimentRun& run, std::size_t runOrder,
 
     for (const auto& job : jobs) {
         const auto execution = job.execution.value();
-        const auto executionStart = milliseconds(execution.startedAt - batchStart);
+        const auto executionStart = static_cast<double>(millisecondsBetween(batchStart, execution.startedAt));
         jobFile << run.runId << ',' << job.jobId << ',' << job.frameNumber << ',' << job.sequenceId << ','
                 << job.workerId.value() << ',' << job.estimatedDurationMs << ',' << job.actualDurationMs << ','
-                << milliseconds(execution.endedAt - execution.startedAt) << ','
-                << milliseconds(job.startedAt.value() - batchStart) << ',' << executionStart << ','
-                << milliseconds(execution.endedAt - batchStart) << ','
-                << milliseconds(job.completedAt.value() - batchStart) << ',' << executionStart << '\n';
+                << static_cast<double>(millisecondsBetween(execution.startedAt, execution.endedAt)) << ','
+                << static_cast<double>(millisecondsBetween(batchStart, job.startedAt.value())) << ','
+                << executionStart << ','
+                << static_cast<double>(millisecondsBetween(batchStart, execution.endedAt)) << ','
+                << static_cast<double>(millisecondsBetween(batchStart, job.completedAt.value())) << ','
+                << executionStart << '\n';
     }
     checkFile(jobFile, jobPath);
 }

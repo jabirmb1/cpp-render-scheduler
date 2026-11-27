@@ -137,11 +137,39 @@ void testExport() {
           readLines(temp.directory / "job_results.csv") == jobRows, "Existing results must be preserved");
 }
 
+void testWideClockInterval() {
+    TemporaryResults temp;
+    ResultsExporter exporter(temp.directory);
+    temp.created = true;
+    using TimePoint = std::chrono::steady_clock::time_point;
+    const auto start = TimePoint::min();
+    const auto end = TimePoint::max();
+    const std::array jobs{
+        RenderJob{1, 1, 1, 1, 1, JobStatus::Completed, 1, start, start, end, ExecutionTiming{start, end}}
+    };
+    const auto metrics = collectBatchMetrics(jobs, start, 1);
+    exporter.writeRun({1, 0, ExperimentPolicy::FIFO, 1}, 1,
+                      {1, 1, VariabilityLevel::Low, 42}, jobs, start, metrics);
+    exporter.finish();
+
+    const auto rows = readLines(temp.directory / "job_results.csv");
+    check(rows.size() == 2, "Expected one exported job");
+    std::istringstream fields(rows[1]);
+    std::vector<double> values;
+    for (std::string field; std::getline(fields, field, ',');) {
+        values.push_back(std::stod(field));
+    }
+    check(values.size() == 13 && metrics.makespanMs > 0 &&
+          values[7] == metrics.totalObservedExecutionMs && values[10] == metrics.makespanMs &&
+          values[11] == metrics.makespanMs, "Wide clock intervals must export without overflow");
+}
+
 int main() {
     try {
         testPlan(ExperimentMode::Pilot, 10, 100, 50);
         testPlan(ExperimentMode::Smoke, 2, 4, 5);
         testExport();
+        testWideClockInterval();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;
