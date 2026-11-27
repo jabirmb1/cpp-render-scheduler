@@ -15,6 +15,8 @@ add_library(render_jobs STATIC
     src/JobExecutor.cpp
     src/WorkloadGenerator.cpp
     src/MetricsCollector.cpp
+    src/ExperimentRunner.cpp
+    src/ResultsExporter.cpp
 )
 target_include_directories(render_jobs PUBLIC include)
 target_link_libraries(render_jobs PRIVATE Threads::Threads)
@@ -44,4 +46,8 @@ if(BUILD_TESTING)
     add_executable(MetricsCollectorTests test/MetricsCollectorTests.cpp)
     target_link_libraries(MetricsCollectorTests PRIVATE render_jobs)
     add_test(NAME MetricsCollectorTests COMMAND MetricsCollectorTests)
+
+    add_executable(ExperimentTests test/ExperimentTests.cpp)
+    target_link_libraries(ExperimentTests PRIVATE render_jobs)
+    add_test(NAME ExperimentTests COMMAND ExperimentTests)
 endif()

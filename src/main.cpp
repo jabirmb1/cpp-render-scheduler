@@ -1,3 +1,4 @@
+#include "ExperimentRunner.h"
 #include "FIFOPolicy.h"
 #include "LPTPolicy.h"
 #include "MetricsCollector.h"
@@ -5,9 +6,12 @@
 #include "WorkloadGenerator.h"
 
 #include <algorithm>
+#include <exception>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -47,8 +51,28 @@ void demonstrate(const char* name, std::unique_ptr<SchedulingPolicy> policy,
               << "  Nominal makespan lower bound: " << metrics.nominalMakespanLowerBoundMs << " ms\n\n";
 }
 
-int main() {
-    const auto workload = generateWorkload({6, 25, VariabilityLevel::High, 42});
-    demonstrate("FIFO", std::make_unique<FIFOPolicy>(), workload);
-    demonstrate("LPT", std::make_unique<LPTPolicy>(), workload);
+int main(int argc, char* argv[]) {
+    try {
+        if (argc == 1) {
+            const auto workload = generateWorkload({6, 25, VariabilityLevel::High, 42});
+            demonstrate("FIFO", std::make_unique<FIFOPolicy>(), workload);
+            demonstrate("LPT", std::make_unique<LPTPolicy>(), workload);
+            return 0;
+        }
+
+        const std::string_view command = argv[1];
+        if ((command == "--pilot" || command == "--smoke") &&
+            (argc == 2 || (argc == 4 && std::string_view(argv[2]) == "--output-dir"))) {
+            const bool pilot = command == "--pilot";
+            const std::filesystem::path output = argc == 4 ? argv[3] :
+                (pilot ? "pilot-results" : "smoke-results");
+            runExperiments(pilot ? ExperimentMode::Pilot : ExperimentMode::Smoke, output, std::cout);
+            return 0;
+        }
+        std::cerr << "Usage: SchedulerCpp [--pilot|--smoke [--output-dir PATH]]\n";
+        return 1;
+    } catch (const std::exception& error) {
+        std::cerr << "SchedulerCpp: " << error.what() << '\n';
+        return 1;
+    }
 }
