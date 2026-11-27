@@ -1,0 +1,9 @@
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+*.exe
+/.idea/
+/.vscode/
+/.vs/
+/CMakeUserPresets.json
