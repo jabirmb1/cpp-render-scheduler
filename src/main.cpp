@@ -5,15 +5,19 @@
 int main() {
     JobManager manager;
 
-    int firstId = manager.submitJob(150, 2);
-    manager.submitJob(600, 1);
-    manager.submitJob(300, 3);
+    const auto firstId = manager.submitJob(1, 10, 150, 165);
+    manager.submitJob(2, 10, 600, 580);
+    manager.submitJob(1, 20, 300, 320);
 
+    manager.printAllJobs();
+
+    manager.updateStatus(firstId, JobStatus::Running, 1);
+    std::cout << "\nAfter starting:\n";
     manager.printAllJobs();
 
     manager.updateStatus(firstId, JobStatus::Completed);
 
-    std::cout << "\nAfter updating:\n";
+    std::cout << "\nAfter completing:\n";
     manager.printAllJobs();
 
     std::cout << "\nTotal jobs: "

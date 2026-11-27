@@ -1,12 +1,14 @@
 #pragma once
 
+#include <chrono>
+#include <cstddef>
+#include <optional>
 #include <string>
 
 enum class JobStatus {
     Pending,
     Running,
-    Completed,
-    Failed
+    Completed
 };
 
 inline std::string statusToString(JobStatus status) {
@@ -17,16 +19,29 @@ inline std::string statusToString(JobStatus status) {
             return "Running";
         case JobStatus::Completed:
             return "Completed";
-        case JobStatus::Failed:
-            return "Failed";
     }
 
     return "Unknown";
 }
 
 struct RenderJob {
-    int frameId;
-    int estimatedRenderTime;
-    int priority;
+    std::size_t jobId;
+    int frameNumber;
+    int sequenceId;
+    double estimatedDurationMs;
+    double actualDurationMs;
     JobStatus status;
+    std::optional<int> workerId;
+    std::chrono::steady_clock::time_point submittedAt;
+    std::optional<std::chrono::steady_clock::time_point> startedAt;
+    std::optional<std::chrono::steady_clock::time_point> completedAt;
+};
+
+struct JobView {
+    std::size_t jobId;
+    int frameNumber;
+    int sequenceId;
+    double estimatedDurationMs;
+    JobStatus status;
+    std::chrono::steady_clock::time_point submittedAt;
 };
