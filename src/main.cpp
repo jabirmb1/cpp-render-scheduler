@@ -1,17 +1,21 @@
 #include "FIFOPolicy.h"
 #include "LPTPolicy.h"
 #include "Scheduler.h"
+#include "WorkloadGenerator.h"
 
 #include <algorithm>
 #include <iostream>
 #include <memory>
 #include <utility>
+#include <vector>
 
-void demonstrate(const char* name, std::unique_ptr<SchedulingPolicy> policy) {
+void demonstrate(const char* name, std::unique_ptr<SchedulingPolicy> policy,
+                 const std::vector<JobSpec>& workload) {
     Scheduler scheduler(std::move(policy));
-    scheduler.submitJob(1, 10, 20, 25);
-    scheduler.submitJob(2, 10, 60, 50);
-    scheduler.submitJob(1, 20, 40, 35);
+    for (const auto& job : workload) {
+        scheduler.submitJob(job.frameNumber, job.sequenceId,
+                            job.estimatedDurationMs, job.actualDurationMs);
+    }
 
     auto jobs = scheduler.run(2);
     std::stable_sort(jobs.begin(), jobs.end(), [](const RenderJob& left, const RenderJob& right) {
@@ -26,6 +30,7 @@ void demonstrate(const char* name, std::unique_ptr<SchedulingPolicy> policy) {
 }
 
 int main() {
-    demonstrate("FIFO", std::make_unique<FIFOPolicy>());
-    demonstrate("LPT", std::make_unique<LPTPolicy>());
+    const auto workload = generateWorkload({6, 25, VariabilityLevel::High, 42});
+    demonstrate("FIFO", std::make_unique<FIFOPolicy>(), workload);
+    demonstrate("LPT", std::make_unique<LPTPolicy>(), workload);
 }

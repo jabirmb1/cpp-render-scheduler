@@ -13,6 +13,7 @@ add_library(render_jobs STATIC
     src/Scheduler.cpp
     src/WorkerPool.cpp
     src/JobExecutor.cpp
+    src/WorkloadGenerator.cpp
 )
 target_include_directories(render_jobs PUBLIC include)
 target_link_libraries(render_jobs PRIVATE Threads::Threads)
@@ -34,4 +35,8 @@ if(BUILD_TESTING)
     target_link_libraries(SchedulerTests PRIVATE render_jobs)
     add_test(NAME SchedulerTests COMMAND SchedulerTests)
     set_tests_properties(SchedulerTests PROPERTIES TIMEOUT 30)
+
+    add_executable(WorkloadGeneratorTests test/WorkloadGeneratorTests.cpp)
+    target_link_libraries(WorkloadGeneratorTests PRIVATE render_jobs)
+    add_test(NAME WorkloadGeneratorTests COMMAND WorkloadGeneratorTests)
 endif()
