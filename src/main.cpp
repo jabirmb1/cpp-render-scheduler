@@ -1,9 +1,11 @@
 #include "FIFOPolicy.h"
 #include "LPTPolicy.h"
+#include "MetricsCollector.h"
 #include "Scheduler.h"
 #include "WorkloadGenerator.h"
 
 #include <algorithm>
+#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <utility>
@@ -17,7 +19,9 @@ void demonstrate(const char* name, std::unique_ptr<SchedulingPolicy> policy,
                             job.estimatedDurationMs, job.actualDurationMs);
     }
 
-    auto jobs = scheduler.run(2);
+    constexpr int workerCount = 2;
+    auto jobs = scheduler.run(workerCount);
+    const auto metrics = collectBatchMetrics(jobs, scheduler.getBatchStartedAt().value(), workerCount);
     std::stable_sort(jobs.begin(), jobs.end(), [](const RenderJob& left, const RenderJob& right) {
         return left.startedAt < right.startedAt;
     });
@@ -27,6 +31,20 @@ void demonstrate(const char* name, std::unique_ptr<SchedulingPolicy> policy,
                   << " | frame " << job.frameNumber << " | worker " << job.workerId.value()
                   << " | " << statusToString(job.status) << '\n';
     }
+    std::cout << std::fixed << std::setprecision(2)
+              << "  Makespan: " << metrics.makespanMs << " ms\n"
+              << "  Waiting (mean / max): " << metrics.meanWaitingMs << " / " << metrics.maxWaitingMs << " ms\n"
+              << "  Execution (nominal / observed): " << metrics.totalNominalExecutionMs
+              << " / " << metrics.totalObservedExecutionMs << " ms\n"
+              << "  Worker occupancy: " << 100 * metrics.workerOccupancy << "%\n"
+              << "  Total idle time: " << metrics.totalIdleMs << " ms\n";
+    for (std::size_t index = 0; index < metrics.idleMsByWorker.size(); ++index) {
+        std::cout << "  Worker " << index + 1 << " idle: " << metrics.idleMsByWorker[index] << " ms\n";
+    }
+    std::cout << "  Throughput: " << metrics.throughputJobsPerSecond << " jobs/s\n"
+              << "  Nominal standard deviation: " << metrics.nominalStdDevMs << " ms\n"
+              << "  Nominal coefficient of variation: " << metrics.nominalCoefficientOfVariation << '\n'
+              << "  Nominal makespan lower bound: " << metrics.nominalMakespanLowerBoundMs << " ms\n\n";
 }
 
 int main() {

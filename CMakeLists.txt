@@ -14,6 +14,7 @@ add_library(render_jobs STATIC
     src/WorkerPool.cpp
     src/JobExecutor.cpp
     src/WorkloadGenerator.cpp
+    src/MetricsCollector.cpp
 )
 target_include_directories(render_jobs PUBLIC include)
 target_link_libraries(render_jobs PRIVATE Threads::Threads)
@@ -39,4 +40,8 @@ if(BUILD_TESTING)
     add_executable(WorkloadGeneratorTests test/WorkloadGeneratorTests.cpp)
     target_link_libraries(WorkloadGeneratorTests PRIVATE render_jobs)
     add_test(NAME WorkloadGeneratorTests COMMAND WorkloadGeneratorTests)
+
+    add_executable(MetricsCollectorTests test/MetricsCollectorTests.cpp)
+    target_link_libraries(MetricsCollectorTests PRIVATE render_jobs)
+    add_test(NAME MetricsCollectorTests COMMAND MetricsCollectorTests)
 endif()
